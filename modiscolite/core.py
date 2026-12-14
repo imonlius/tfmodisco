@@ -14,7 +14,9 @@ from . import util
 from collections import OrderedDict
 
 class TrackSet(object):
-	def __init__(self, one_hot, contrib_scores, hypothetical_contribs):
+	def __init__(self, one_hot, contrib_scores, hypothetical_contribs,
+		reverse_complement=True):
+		self.reverse_complement = reverse_complement
 		self.one_hot = one_hot
 		self.contrib_scores = contrib_scores
 		self.hypothetical_contribs = hypothetical_contribs
@@ -26,6 +28,8 @@ class TrackSet(object):
 			s, e = seqlet.start, seqlet.end
 
 			if seqlet.is_revcomp:
+				if not self.reverse_complement:
+					raise ValueError("Reverse seqlet in forward-only mode")
 				seqlet.sequence = self.one_hot[idx][s:e][::-1, ::-1]
 				seqlet.contrib_scores = self.contrib_scores[idx][s:e][::-1, ::-1]
 				seqlet.hypothetical_contribs = self.hypothetical_contribs[idx][s:e][::-1, ::-1]

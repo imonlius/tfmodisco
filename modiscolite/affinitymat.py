@@ -680,7 +680,17 @@ def _sparse_knn(matrices, k):
 
 def cosine_similarity_from_seqlets(seqlets, n_neighbors, sign, topn=20, 
 	min_k=4, max_k=6, max_gap=15, max_len=15, max_entries=500, 
-	alphabet_size=4):
+	alphabet_size=4, reverse_complement=True):
+
+	if not reverse_complement:
+		import sklearn.preprocessing
+		data = gapped_kmer._seqlet_to_gkmers(seqlets, topn, min_k, max_k,
+			max_gap, max_len, max_entries, True, sign)
+		X = sklearn.preprocessing.normalize(data, norm='l2', axis=1)
+
+		# _sparse_knn takes the better of two scores. Use the same
+		# forward matrix twice to preserve signed scores and tie ordering.
+		return _sparse_knn([X, X], min(n_neighbors+1, X.shape[0]))
 
 	# The inputs of both passes, built for all seqlets at once when that is
 	# exact, else seqlet by seqlet.
@@ -712,7 +722,7 @@ def cosine_similarity_from_seqlets(seqlets, n_neighbors, sign, topn=20,
 
 
 def jaccard_from_seqlets(seqlets, min_overlap, filter_seqlets=None, 
-	seqlet_neighbors=None):
+	seqlet_neighbors=None, reverse_complement=True):
 
 	all_fwd_data, all_rev_data = util.get_2d_data_from_patterns(seqlets)
 
@@ -726,6 +736,11 @@ def jaccard_from_seqlets(seqlets, min_overlap, filter_seqlets=None,
 	if seqlet_neighbors is None:
 		seqlet_neighbors = [list(range(len(filter_seqlets)))
 							for x in seqlets] 
+
+	if not reverse_complement:
+		return jaccard(seqlet_neighbors=seqlet_neighbors,
+			X=filters_all_fwd_data, Y=all_fwd_data,
+			min_overlap=min_overlap, func=int, return_sparse=True)
 
 	affmat = _jaccard_fwd_rev(filters_all_fwd_data, filters_all_rev_data,
 		all_fwd_data, seqlet_neighbors, min_overlap)

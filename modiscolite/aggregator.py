@@ -532,7 +532,7 @@ def _seqlets_data(seqlets, transformer, include_hypothetical):
 
 
 def _best_alignment(fwd_data_parent, fwd_data_child, rev_data_child, metric,
-	min_overlap):
+	min_overlap, reverse_complement=True):
 	"""The better of the child's forward and reverse strands against the
 	parent's forward strand: (offset, whether the reverse strand won, its
 	score).
@@ -545,6 +545,11 @@ def _best_alignment(fwd_data_parent, fwd_data_child, rev_data_child, metric,
 	argument, so each strand is scored on its own, against the parent's
 	windows prepared once (`affinitymat.pearson_correlations`).
 	"""
+
+	if not reverse_complement:
+		score, offset = metric(fwd_data_child, fwd_data_parent,
+			min_overlap).squeeze()
+		return int(offset), False, score
 
 	if metric is affinitymat.jaccard:
 		both_data_child = np.concatenate([fwd_data_child, rev_data_child])
@@ -572,7 +577,7 @@ def _best_alignment(fwd_data_parent, fwd_data_child, rev_data_child, metric,
 
 
 def _align_patterns(parent_pattern, child_pattern, metric, min_overlap,
-	transformer, include_hypothetical):
+	transformer, include_hypothetical, reverse_complement=True):
 
 	fwd_data_parent = _fwd_data(parent_pattern, transformer,
 		include_hypothetical)
@@ -582,7 +587,7 @@ def _align_patterns(parent_pattern, child_pattern, metric, min_overlap,
 		include_hypothetical=include_hypothetical)
 
 	return _best_alignment(fwd_data_parent, fwd_data_child, rev_data_child,
-		metric, min_overlap)
+		metric, min_overlap, reverse_complement=reverse_complement)
 
 
 def merge_in_seqlets_filledges(parent_pattern, seqlets_to_merge,
@@ -615,7 +620,8 @@ def merge_in_seqlets_filledges(parent_pattern, seqlets_to_merge,
 				include_hypothetical)
 
 		alnmt, revcomp_match, alnmt_score = _best_alignment(fwd_data_parent,
-			fwd_data_child, rev_data_child, metric, min_overlap)
+			fwd_data_child, rev_data_child, metric, min_overlap,
+			reverse_complement=track_set.reverse_complement)
 
 		if revcomp_match:
 			seqlet = seqlet.revcomp()
@@ -940,7 +946,8 @@ def _pair_map(patterns, subsample_patterns, pattern1_cache, pairs, track_set,
 				metric=affinitymat.pearson_correlation,
 				min_overlap=min_overlap,
 				include_hypothetical=False,
-				transformer='magnitude')
+				transformer='magnitude',
+				reverse_complement=track_set.reverse_complement)
 
 		#get realigned pattern2
 		pattern2_coords = subsample_patterns[j].seqlets

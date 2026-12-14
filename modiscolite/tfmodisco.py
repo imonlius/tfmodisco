@@ -696,12 +696,14 @@ def seqlets_to_patterns(seqlets, track_set, track_signs=None,
 
 		# Step 1: Generate coarse resolution
 		coarse_affmat_nn, seqlet_neighbors = affinitymat.cosine_similarity_from_seqlets(
-			seqlets=seqlets, n_neighbors=nearest_neighbors_to_compute, sign=track_signs)
+			seqlets=seqlets, n_neighbors=nearest_neighbors_to_compute, sign=track_signs,
+			reverse_complement=track_set.reverse_complement)
 
 		# Step 2: Generate fine representation
 		fine_affmat_nn = affinitymat.jaccard_from_seqlets(
 			seqlets=seqlets, seqlet_neighbors=seqlet_neighbors,
-			min_overlap=min_overlap_while_sliding)
+			min_overlap=min_overlap_while_sliding,
+			reverse_complement=track_set.reverse_complement)
 
 		if round_idx == 0:
 			filtered_seqlets, seqlet_neighbors, filtered_affmat_nn = (
@@ -879,7 +881,11 @@ def TFMoDISco(one_hot, hypothetical_contribs, sliding_window_size=21,
 	prob_and_pertrack_sim_dealbreaker_thresholds=[(0.4, 0.75), (0.2,0.8), (0.1, 0.85), (0.0,0.9)],
 	subcluster_perplexity=50, merging_max_seqlets_subsample=1000,
 	final_min_cluster_size=20, min_ic_in_window=0.6, min_ic_windowsize=6,
-	ppm_pseudocount=0.001, verbose=False):
+	ppm_pseudocount=0.001, verbose=False, reverse_complement=True):
+	"""Set reverse_complement=False to compare and align forward strands only."""
+
+	if not isinstance(reverse_complement, bool):
+		raise TypeError("reverse_complement must be a boolean")
 
 	# Compile the numba kernels in forked children while this runs. The CLI
 	# has already called this before reading its inputs, and a second call
@@ -896,7 +902,8 @@ def TFMoDISco(one_hot, hypothetical_contribs, sliding_window_size=21,
 
 	track_set = core.TrackSet(one_hot=one_hot, 
 		contrib_scores=contrib_scores,
-		hypothetical_contribs=hypothetical_contribs)
+		hypothetical_contribs=hypothetical_contribs,
+		reverse_complement=reverse_complement)
 
 	seqlet_coords, threshold = extract_seqlets.extract_seqlets(
 		attribution_scores=contrib_scores.sum(axis=2),
